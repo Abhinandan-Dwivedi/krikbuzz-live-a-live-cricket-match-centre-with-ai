@@ -12,8 +12,8 @@ export function getCommentaryModelPool(): string[] {
     new Set([
       env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
       'gemini-3.1-flash-lite',
-      'gemini-3.6-flash',
       'gemini-3.5-flash-lite',
+      'gemini-3-flash-preview',
     ]),
   ).filter(Boolean);
 
@@ -49,12 +49,21 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 function extractHttpStatus(err: unknown): number | null {
+  if (err instanceof AppError) {
+    return err.statusCode;
+  }
   if (typeof err === 'object' && err !== null && 'status' in err && typeof (err as { status: unknown }).status === 'number') {
     return (err as { status: number }).status;
   }
   const msg = err instanceof Error ? err.message : String(err);
   if (msg.includes('"code":429') || msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
     return 429;
+  }
+  if (msg.includes('"code":503') || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+    return 503;
+  }
+  if (msg.includes('"code":500') || msg.includes('"status":"INTERNAL"')) {
+    return 500;
   }
   if (msg.includes('"code":404') || msg.includes('NOT_FOUND')) {
     return 404;
@@ -112,6 +121,14 @@ async function runWithModelFallback<T>(
         logger.warn('Gemini model rate-limited; switching to fallback model', {
           model,
           cooldownMs: delayMs,
+        });
+        continue;
+      }
+      if (status === 503 || status === 500) {
+        modelCooldownUntil.set(model, Date.now() + 30_000);
+        logger.warn('Gemini model busy or timed out; switching to fallback model', {
+          model,
+          status,
         });
         continue;
       }

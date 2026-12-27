@@ -63,12 +63,12 @@ export async function generateAndPersistBallCommentary(ball: SerializedBall, exp
     line = await generateGeminiText({
       systemInstruction: COMMENTARY_SYSTEM_INSTRUCTION,
       prompt: `Write one commentary line for this delivery:\n${JSON.stringify(ballFacts)}`,
-      timeoutMs: 9000,
+      timeoutMs: 6500,
       temperature: 0.4,
       models: getCommentaryModelPool(),
     });
   } catch (err) {
-    if (err instanceof AppError && err.statusCode === 429) {
+    if (err instanceof AppError && (err.statusCode === 429 || err.statusCode === 503)) {
       await prisma.ball.updateMany({
         where: {
           id: ball.id,
