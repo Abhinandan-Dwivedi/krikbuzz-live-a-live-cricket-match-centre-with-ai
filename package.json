@@ -1,0 +1,21 @@
+{
+  "name": "krikbuzz-live",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Krikbuzz Live - Real-Time Cricket Match Centre with AI",
+  "scripts": {
+    "dev:backend": "pnpm --filter @krikbuzz/backend dev",
+    "dev:frontend": "pnpm --filter @krikbuzz/frontend dev",
+    "build": "pnpm --filter @krikbuzz/backend build && pnpm --filter @krikbuzz/frontend build",
+    "build:backend": "pnpm --filter @krikbuzz/backend build",
+    "build:frontend": "pnpm --filter @krikbuzz/frontend build",
+    "prisma:generate": "pnpm --filter @krikbuzz/backend prisma:generate",
+    "prisma:migrate": "pnpm --filter @krikbuzz/backend prisma:migrate",
+    "prisma:push": "pnpm --filter @krikbuzz/backend prisma:push",
+    "seed": "pnpm --filter @krikbuzz/backend seed",
+    "admin:promote": "pnpm --filter @krikbuzz/backend admin:promote"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
