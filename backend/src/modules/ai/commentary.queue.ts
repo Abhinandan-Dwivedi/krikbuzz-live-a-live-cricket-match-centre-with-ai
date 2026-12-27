@@ -29,6 +29,11 @@ let aiWorker: Worker<AiJobData> | null = null;
 
 async function processAiJob(data: AiJobData): Promise<void> {
   if (data.kind === 'ball_commentary') {
+    const ageMs = Date.now() - Date.parse(data.ball.createdAt);
+    if (Number.isFinite(ageMs) && ageMs > 30_000) {
+      await markBallCommentaryFailed(data.ball.id, data.version).catch(() => {});
+      return;
+    }
     await generateAndPersistBallCommentary(data.ball, data.version);
     return;
   }
@@ -46,13 +51,13 @@ export function initAiQueue(): void {
     aiQueue = new Queue<AiJobData>(QUEUE_NAME, {
       connection,
       defaultJobOptions: {
-        attempts: 3,
+        attempts: 2,
         backoff: {
-          type: 'exponential',
-          delay: 2000,
+          type: 'fixed',
+          delay: 5000,
         },
-        removeOnComplete: 100,
-        removeOnFail: 100,
+        removeOnComplete: 50,
+        removeOnFail: 50,
       },
     });
   }
@@ -65,7 +70,7 @@ export function initAiQueue(): void {
       },
       {
         connection,
-        concurrency: 4,
+        concurrency: 2,
       },
     );
 
@@ -76,7 +81,7 @@ export function initAiQueue(): void {
         error: err.message,
       });
 
-      if (job && job.data.kind === 'ball_commentary' && job.attemptsMade >= (job.opts.attempts ?? 3)) {
+      if (job && job.data.kind === 'ball_commentary' && job.attemptsMade >= (job.opts.attempts ?? 2)) {
         await markBallCommentaryFailed(job.data.ball.id, job.data.version).catch(() => {});
       }
     });

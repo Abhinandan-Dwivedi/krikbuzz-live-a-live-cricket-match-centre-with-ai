@@ -4,8 +4,13 @@ import { prisma } from '../../lib/prisma';
 import { formatOvers } from '../matches/cricket.engine';
 import { publishMatchEvent } from '../ws/ws.server';
 import { SerializedBall } from '../ws/ws.types';
+import { AppError } from '../../middleware/errorHandler';
 import { inningsSummaryOutputSchema } from './ai.schema';
-import { generateGeminiJson, generateGeminiText } from './gemini.client';
+import {
+  generateGeminiJson,
+  generateGeminiText,
+  getCommentaryModelPool,
+} from './gemini.client';
 
 const COMMENTARY_SYSTEM_INSTRUCTION = `You are a live cricket broadcaster writing ONE crisp commentary line (max 24 words) for a single delivery.
 Strict rules:
@@ -53,12 +58,31 @@ export async function generateAndPersistBallCommentary(ball: SerializedBall, exp
     targetRuns: ball.scoreSnapshot.targetRuns,
   };
 
-  const line = await generateGeminiText({
-    systemInstruction: COMMENTARY_SYSTEM_INSTRUCTION,
-    prompt: `Write one commentary line for this delivery:\n${JSON.stringify(ballFacts)}`,
-    timeoutMs: 9000,
-    temperature: 0.4,
-  });
+  let line: string;
+  try {
+    line = await generateGeminiText({
+      systemInstruction: COMMENTARY_SYSTEM_INSTRUCTION,
+      prompt: `Write one commentary line for this delivery:\n${JSON.stringify(ballFacts)}`,
+      timeoutMs: 9000,
+      temperature: 0.4,
+      models: getCommentaryModelPool(),
+    });
+  } catch (err) {
+    if (err instanceof AppError && err.statusCode === 429) {
+      await prisma.ball.updateMany({
+        where: {
+          id: ball.id,
+          commentaryVersion: expectedVersion,
+          commentaryStatus: 'PENDING',
+        },
+        data: {
+          commentaryStatus: 'UNAVAILABLE',
+        },
+      });
+      return;
+    }
+    throw err;
+  }
 
   const cleanLine = line.replace(/\s+/g, ' ').trim().slice(0, 240);
 
@@ -177,6 +201,7 @@ export async function generateAndPersistInningsSummary(
       prompt: `Summarize this completed innings into 3 highlights:\n${JSON.stringify(payload)}`,
       timeoutMs: 12000,
       temperature: 0.2,
+      models: getCommentaryModelPool(),
     });
 
     const parsed = inningsSummaryOutputSchema.safeParse(raw);

@@ -2,11 +2,9 @@ services:
   - type: web
     name: krikbuzz-live-backend
     runtime: node
-    plan: starter
-    rootDir: backend
-    buildCommand: pnpm install && pnpm prisma:generate && pnpm build
-    preDeployCommand: pnpm prisma:deploy
-    startCommand: pnpm start
+    buildCommand: pnpm install --frozen-lockfile && pnpm prisma:generate && pnpm build:backend
+    preDeployCommand: pnpm prisma:push
+    startCommand: pnpm --filter @krikbuzz/backend start
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV

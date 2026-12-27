@@ -2,7 +2,7 @@ import { isGeminiConfigured } from '../../config/env';
 import { logger } from '../../config/logger';
 import { AppError } from '../../middleware/errorHandler';
 import { moderationOutputSchema } from './ai.schema';
-import { generateGeminiJson } from './gemini.client';
+import { generateGeminiJson, getInteractiveModelPool } from './gemini.client';
 
 export interface ModerationVerdict {
   allowed: boolean;
@@ -44,6 +44,7 @@ export async function moderateChatMessage(text: string): Promise<ModerationVerdi
       prompt: `Classify this fan chat message:\n${JSON.stringify({ message: text })}`,
       timeoutMs: 8000,
       temperature: 0,
+      models: getInteractiveModelPool(),
     });
 
     const parsed = moderationOutputSchema.safeParse(raw);

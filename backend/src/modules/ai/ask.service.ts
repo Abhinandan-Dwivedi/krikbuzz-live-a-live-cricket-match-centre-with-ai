@@ -3,7 +3,7 @@ import { prisma } from '../../lib/prisma';
 import { AppError } from '../../middleware/errorHandler';
 import { calculateRunRate, formatOvers, getShortBallLabel } from '../matches/cricket.engine';
 import { askOutputSchema } from './ai.schema';
-import { generateGeminiJson } from './gemini.client';
+import { generateGeminiJson, getInteractiveModelPool } from './gemini.client';
 
 const ASK_SYSTEM_INSTRUCTION = `You are Krikbuzz Live's match Q&A assistant.
 You receive a user's question and a JSON object containing AUTHORITATIVE, VERIFIED match data computed directly from PostgreSQL.
@@ -206,6 +206,7 @@ export async function askMatchQuestion(matchId: string, question: string): Promi
     prompt: `Verified Match Data:\n${JSON.stringify(verifiedContext)}\n\nUser Question: ${question}`,
     timeoutMs: 12000,
     temperature: 0,
+    models: getInteractiveModelPool(),
   });
 
   const parsed = askOutputSchema.safeParse(raw);
