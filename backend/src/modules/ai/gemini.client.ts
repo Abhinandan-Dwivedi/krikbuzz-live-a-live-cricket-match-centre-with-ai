@@ -28,7 +28,7 @@ export async function generateGeminiJson<T>(options: {
   const timeoutMs = options.timeoutMs ?? 12000;
 
   const generatePromise = ai.models.generateContent({
-    model: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     contents: options.prompt,
     config: {
       systemInstruction: options.systemInstruction,
@@ -67,7 +67,7 @@ export async function generateGeminiText(options: {
   const timeoutMs = options.timeoutMs ?? 10000;
 
   const generatePromise = ai.models.generateContent({
-    model: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    model: env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
     contents: options.prompt,
     config: {
       systemInstruction: options.systemInstruction,

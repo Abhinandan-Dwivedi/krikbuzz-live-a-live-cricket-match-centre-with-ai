@@ -153,7 +153,7 @@ export async function createPrediction(
         throw err;
       }
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000, maxWait: 10000 },
   );
 
   return serializePrediction(prediction);
@@ -236,7 +236,7 @@ export async function scoreCompletedOver(
     }
 
     return { actualRuns, actualBucket, scoredCount };
-  });
+  }, { timeout: 15000, maxWait: 10000 });
 
   if (!result) {
     return;

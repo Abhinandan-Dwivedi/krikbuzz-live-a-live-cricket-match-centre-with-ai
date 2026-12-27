@@ -79,7 +79,7 @@ Krikbuzz Live is a mobile-first real-time cricket match centre featuring sub-sec
 | `JWT_SECRET` | Backend | Yes | Secret for signing Bearer JWTs |
 | `JWT_EXPIRES_IN` | Backend | No | JWT expiry (default `7d`) |
 | `GEMINI_API_KEY` | Backend | For AI | Google Gemini API key (`@google/genai`) |
-| `GEMINI_MODEL` | Backend | No | Default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Backend | No | Default `gemini-3.5-flash-lite` |
 | `REDIS_URL` | Backend | Optional | Enables Pub/Sub fan-out, simulator lock, Redis rate limit, BullMQ |
 | `SIMULATOR_ENABLED` | Backend | No | Auto-start `demo` simulator (`true`) |
 | `SIMULATOR_INTERVAL_MS` | Backend | No | Delivery interval in ms (default `3000`) |

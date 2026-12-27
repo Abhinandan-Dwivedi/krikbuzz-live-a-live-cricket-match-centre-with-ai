@@ -172,13 +172,18 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
         let activeBowlingTeam = match.bowlingTeam;
         let targetRuns = match.targetRuns;
 
-        const allPlayers = await tx.player.findMany({
-          where: { matchId },
-          orderBy: { battingOrder: 'asc' },
-        });
+        const needsNewCycle = match.status === MatchStatus.COMPLETED;
+        const needsNewInnings2 = match.status === MatchStatus.INNINGS_BREAK;
+        const allPlayers =
+          needsNewCycle || needsNewInnings2
+            ? await tx.player.findMany({
+                where: { matchId },
+                orderBy: { battingOrder: 'asc' },
+              })
+            : [];
 
         // If previous cycle completed, start next cycle seamlessly while keeping seq monotonic
-        if (match.status === MatchStatus.COMPLETED) {
+        if (needsNewCycle) {
           activeCycle = match.currentCycle + 1;
           activeInningsNum = 1;
           activeBattingTeam = match.teamA;
@@ -217,7 +222,7 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
               playerId: p.id,
             })),
           });
-        } else if (match.status === MatchStatus.INNINGS_BREAK) {
+        } else if (needsNewInnings2) {
           // Transition seamlessly into Innings 2
           activeInningsNum = 2;
           activeBattingTeam = match.teamB;
@@ -265,18 +270,30 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
           }
         }
 
-        let inningsRow = await tx.innings.findUnique({
-          where: {
-            matchId_cycle_inningsNumber: {
-              matchId,
-              cycle: activeCycle,
-              inningsNumber: activeInningsNum,
+        const [existingInningsRow, statsRows, lastInningsBall] = await Promise.all([
+          tx.innings.findUnique({
+            where: {
+              matchId_cycle_inningsNumber: {
+                matchId,
+                cycle: activeCycle,
+                inningsNumber: activeInningsNum,
+              },
             },
-          },
-        });
+          }),
+          tx.matchPlayerStat.findMany({
+            where: { matchId, cycle: activeCycle, inningsNumber: activeInningsNum },
+            include: { player: true },
+            orderBy: { player: { battingOrder: 'asc' } },
+          }),
+          tx.ball.findFirst({
+            where: { matchId, cycle: activeCycle, innings: activeInningsNum },
+            orderBy: { seq: 'desc' },
+          }),
+        ]);
 
-        if (!inningsRow) {
-          inningsRow = await tx.innings.create({
+        const inningsRow =
+          existingInningsRow ??
+          (await tx.innings.create({
             data: {
               matchId,
               cycle: activeCycle,
@@ -284,25 +301,13 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
               battingTeam: activeBattingTeam,
               bowlingTeam: activeBowlingTeam,
             },
-          });
-        }
-
-        const statsRows = await tx.matchPlayerStat.findMany({
-          where: { matchId, cycle: activeCycle, inningsNumber: activeInningsNum },
-          include: { player: true },
-          orderBy: { player: { battingOrder: 'asc' } },
-        });
+          }));
 
         const battingStats = statsRows.filter((s) => s.player.team === activeBattingTeam);
         const bowlingPool = statsRows
           .filter((s) => s.player.team === activeBowlingTeam)
           .sort((a, b) => b.player.battingOrder - a.player.battingOrder)
           .slice(0, 5);
-
-        const lastInningsBall = await tx.ball.findFirst({
-          where: { matchId, cycle: activeCycle, innings: activeInningsNum },
-          orderBy: { seq: 'desc' },
-        });
 
         const legalBallsBefore = inningsRow.legalBalls;
         const currentOver = Math.floor(legalBallsBefore / 6) + 1;
@@ -380,40 +385,6 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
           ? ((legalBallsAfter - 1) % 6) + 1
           : (legalBallsBefore % 6) + 1;
 
-        // Update batter stat
-        const batterCountsBall = delivery.extraType === ExtraType.NONE || delivery.extraType === ExtraType.NO_BALL;
-        const updatedStriker = await tx.matchPlayerStat.update({
-          where: { id: strikerStat.id },
-          data: {
-            runsScored: { increment: delivery.runsOffBat },
-            ballsFaced: { increment: batterCountsBall ? 1 : 0 },
-            fours: { increment: delivery.runsOffBat === 4 ? 1 : 0 },
-            sixes: { increment: delivery.runsOffBat === 6 ? 1 : 0 },
-            isOut: delivery.isWicket ? true : strikerStat.isOut,
-            dismissalText: delivery.isWicket
-              ? `${delivery.wicketType ?? 'Out'} b ${bowlerStat.player.name}`
-              : strikerStat.dismissalText,
-          },
-          include: { player: true },
-        });
-
-        // Update bowler stat (byes & leg-byes do not count as bowler runs conceded)
-        const bowlerConceded =
-          delivery.extraType === ExtraType.BYE || delivery.extraType === ExtraType.LEG_BYE
-            ? 0
-            : delivery.totalRuns;
-        const bowlerGetsWicket = delivery.isWicket && delivery.wicketType !== 'Run Out' ? 1 : 0;
-
-        const updatedBowler = await tx.matchPlayerStat.update({
-          where: { id: bowlerStat.id },
-          data: {
-            oversBowledBalls: { increment: delivery.isLegal ? 1 : 0 },
-            runsConceded: { increment: bowlerConceded },
-            wicketsTaken: { increment: bowlerGetsWicket },
-          },
-          include: { player: true },
-        });
-
         // Check over / innings / match completion
         const overCompleted = delivery.isLegal && legalBallsAfter % 6 === 0;
         const innings1Ended =
@@ -449,27 +420,59 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
           }
         }
 
-        await tx.innings.update({
-          where: { id: inningsRow.id },
-          data: {
-            runs: runsAfter,
-            wickets: wicketsAfter,
-            legalBalls: legalBallsAfter,
-            extras: extrasAfter,
-            completed: inningsEnded,
-          },
-        });
+        // Update batter, bowler, innings, and match concurrently
+        const batterCountsBall = delivery.extraType === ExtraType.NONE || delivery.extraType === ExtraType.NO_BALL;
+        const bowlerConceded =
+          delivery.extraType === ExtraType.BYE || delivery.extraType === ExtraType.LEG_BYE
+            ? 0
+            : delivery.totalRuns;
+        const bowlerGetsWicket = delivery.isWicket && delivery.wicketType !== 'Run Out' ? 1 : 0;
 
-        await tx.match.update({
-          where: { id: matchId },
-          data: {
-            lastSeq: nextSeq,
-            status: nextMatchStatus,
-            targetRuns: nextTargetRuns,
-            winner,
-            resultText,
-          },
-        });
+        const [updatedStriker, updatedBowler] = await Promise.all([
+          tx.matchPlayerStat.update({
+            where: { id: strikerStat.id },
+            data: {
+              runsScored: { increment: delivery.runsOffBat },
+              ballsFaced: { increment: batterCountsBall ? 1 : 0 },
+              fours: { increment: delivery.runsOffBat === 4 ? 1 : 0 },
+              sixes: { increment: delivery.runsOffBat === 6 ? 1 : 0 },
+              isOut: delivery.isWicket ? true : strikerStat.isOut,
+              dismissalText: delivery.isWicket
+                ? `${delivery.wicketType ?? 'Out'} b ${bowlerStat.player.name}`
+                : strikerStat.dismissalText,
+            },
+            include: { player: true },
+          }),
+          tx.matchPlayerStat.update({
+            where: { id: bowlerStat.id },
+            data: {
+              oversBowledBalls: { increment: delivery.isLegal ? 1 : 0 },
+              runsConceded: { increment: bowlerConceded },
+              wicketsTaken: { increment: bowlerGetsWicket },
+            },
+            include: { player: true },
+          }),
+          tx.innings.update({
+            where: { id: inningsRow.id },
+            data: {
+              runs: runsAfter,
+              wickets: wicketsAfter,
+              legalBalls: legalBallsAfter,
+              extras: extrasAfter,
+              completed: inningsEnded,
+            },
+          }),
+          tx.match.update({
+            where: { id: matchId },
+            data: {
+              lastSeq: nextSeq,
+              status: nextMatchStatus,
+              targetRuns: nextTargetRuns,
+              winner,
+              resultText,
+            },
+          }),
+        ]);
 
         const currentOverBalls = [
           ...existingDeliveriesInOver.map((b) =>
@@ -560,7 +563,7 @@ export async function simulateNextBall(matchId: string): Promise<SerializedBall>
           over: currentOver,
         };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 15000, maxWait: 10000 },
     );
 
     // Immediately broadcast ball event to all subscribed WebSocket clients (via Redis Pub/Sub or local)
@@ -635,6 +638,9 @@ export async function resetMatchSimulation(matchId: string): Promise<void> {
 
 async function runSimulatorTick(): Promise<void> {
   const matchId = env.SIMULATOR_MATCH_ID || 'demo';
+  if (localBusyLocks.has(matchId)) {
+    return;
+  }
   const hasLock = await acquireDistributedSimulatorLock(matchId);
   if (!hasLock) {
     return;

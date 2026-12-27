@@ -14,8 +14,27 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters').default('dev-local-jwt-secret-change-in-production'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
-  REDIS_URL: z.string().optional().default(''),
+  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  REDIS_URL: z
+    .string()
+    .optional()
+    .default('')
+    .transform((v) => v.trim())
+    .refine(
+      (v) => {
+        if (!v) return true;
+        try {
+          const parsedUrl = new URL(v);
+          return parsedUrl.protocol === 'redis:' || parsedUrl.protocol === 'rediss:';
+        } catch {
+          return false;
+        }
+      },
+      {
+        message:
+          "REDIS_URL must be a valid redis:// or rediss:// URL (if copied from Upstash CLI like 'redis-cli --tls -u redis://...', strip 'redis-cli --tls -u ' and use 'rediss://...')",
+      },
+    ),
   SIMULATOR_ENABLED: z
     .string()
     .optional()
