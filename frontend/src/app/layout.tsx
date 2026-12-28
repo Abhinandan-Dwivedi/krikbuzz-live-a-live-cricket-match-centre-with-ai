@@ -19,8 +19,8 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const apiUrl = process.env.NEXT_API_URL || 'http://localhost:5000';
-  const wsUrl = process.env.NEXT_WS_URL || 'ws://localhost:5000';
+  const apiUrl = process.env['NEXT_API_URL'] || process.env['API_URL'] || 'http://localhost:5000';
+  const wsUrl = process.env['NEXT_WS_URL'] || process.env['WS_URL'] || 'ws://localhost:5000';
 
   return (
     <html lang="en" className="dark">
