@@ -33,7 +33,7 @@ export default function LoginPage() {
       <div className="rounded-2xl border border-slate-800 bg-navy-900 p-6 shadow-xl">
         <h1 className="text-2xl font-bold text-white">Welcome back</h1>
         <p className="mt-1 text-xs text-slate-400">
-          Sign in to predict overs, climb the leaderboard, and join fan chat.
+          Hi, Sign in to predict overs, climb the leaderboard, and join fan chat.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
