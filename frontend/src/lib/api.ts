@@ -9,12 +9,33 @@ import {
   User,
 } from './types';
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL?.replace(/\/+$/, '') || 'http://localhost:5000';
+let runtimeApiUrl: string | null = null;
+let runtimeWsUrl: string | null = null;
 
-export const WS_BASE_URL =
-  process.env.NEXT_PUBLIC_WS_URL?.replace(/\/+$/, '') ||
-  API_BASE_URL.replace(/^http/, 'ws');
+export function setRuntimeUrls(apiUrl?: string | null, wsUrl?: string | null): void {
+  if (apiUrl && apiUrl.trim()) {
+    runtimeApiUrl = apiUrl.trim().replace(/\/+$/, '');
+  }
+  if (wsUrl && wsUrl.trim()) {
+    runtimeWsUrl = wsUrl.trim().replace(/\/+$/, '');
+  }
+}
+
+export function getApiBaseUrl(): string {
+  return (
+    runtimeApiUrl ||
+    process.env.NEXT_API_URL?.replace(/\/+$/, '') ||
+    'http://localhost:5000'
+  );
+}
+
+export function getWsBaseUrl(): string {
+  return (
+    runtimeWsUrl ||
+    process.env.NEXT_WS_URL?.replace(/\/+$/, '') ||
+    getApiBaseUrl().replace(/^http/, 'ws')
+  );
+}
 
 const TOKEN_STORAGE_KEY = 'krikbuzz_auth_token';
 const USER_STORAGE_KEY = 'krikbuzz_auth_user';
@@ -80,7 +101,7 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...options,
     headers,
   });

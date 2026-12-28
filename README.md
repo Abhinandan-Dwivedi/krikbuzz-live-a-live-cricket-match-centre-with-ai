@@ -86,8 +86,8 @@ Krikbuzz Live is a mobile-first real-time cricket match centre featuring sub-sec
 | `SIMULATOR_MATCH_ID` | Backend | No | Match ID for continuous simulator (`demo`) |
 | `WS_REQUIRE_AUTH` | Backend | No | Set `true` to require JWT on `/ws`; `false` allows public viewing while rejecting invalid tokens |
 | `ADMIN_EMAIL` | Backend Seed/CLI | No | Email promoted to `ADMIN` during seed / `admin:promote` |
-| `NEXT_PUBLIC_API_URL` | Frontend | Yes | Backend REST base URL (`http://localhost:5000`) |
-| `NEXT_PUBLIC_WS_URL` | Frontend | Yes | Backend WebSocket base URL (`ws://localhost:5000`) |
+| `NEXT_API_URL` | Frontend | Yes | Backend REST base URL (`http://localhost:5000`) |
+| `NEXT_WS_URL` | Frontend | Yes | Backend WebSocket base URL (`ws://localhost:5000`) |
 
 ---
 
@@ -134,7 +134,7 @@ pnpm dev:frontend
 - **PostgreSQL (Neon / Supabase)**: Create database, copy pooled/direct `DATABASE_URL`, run `pnpm --filter @krikbuzz/backend prisma:deploy` and `pnpm --filter @krikbuzz/backend seed`.
 - **Redis (Upstash / Railway)**: Copy `REDIS_URL` (`rediss://...` for Upstash TLS). Enables 2-instance horizontal WebSocket scaling via Pub/Sub and distributed simulator locking.
 - **Backend (Render / Railway)**: Use the included `render.yaml` (or deploy `backend/` with build `pnpm install && pnpm prisma:generate && pnpm build` and start `pnpm start`). Set `FRONTEND_URL` to your Vercel URL.
-- **Frontend (Vercel)**: Import repo with Root Directory set to `frontend`, set `NEXT_PUBLIC_API_URL` (`https://...`) and `NEXT_PUBLIC_WS_URL` (`wss://...`).
+- **Frontend (Vercel)**: Import repo with Root Directory set to `frontend`, set `NEXT_API_URL` (`https://...`) and `NEXT_WS_URL` (`wss://...`).
 
 ---
 

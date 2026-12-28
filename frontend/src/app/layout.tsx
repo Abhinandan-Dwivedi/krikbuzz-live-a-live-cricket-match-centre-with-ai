@@ -3,6 +3,8 @@ import './globals.css';
 import { Navbar } from '@/components/layout/Navbar';
 import { Providers } from './providers';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata: Metadata = {
   title: 'Krikbuzz Live — Real-Time Cricket Match Centre',
   description:
@@ -17,10 +19,13 @@ export const viewport: Viewport = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const apiUrl = process.env.NEXT_API_URL || 'http://localhost:5000';
+  const wsUrl = process.env.NEXT_WS_URL || 'ws://localhost:5000';
+
   return (
     <html lang="en" className="dark">
       <body className="min-h-screen bg-navy-950 text-slate-100 antialiased">
-        <Providers>
+        <Providers apiUrl={apiUrl} wsUrl={wsUrl}>
           <Navbar />
           <main className="mx-auto max-w-7xl px-4 py-6">{children}</main>
         </Providers>

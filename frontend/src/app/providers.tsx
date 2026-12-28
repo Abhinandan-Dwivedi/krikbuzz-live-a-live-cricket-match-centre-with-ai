@@ -3,8 +3,19 @@
 import React, { useEffect, useState } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from '@/hooks/useAuth';
+import { setRuntimeUrls } from '@/lib/api';
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({
+  children,
+  apiUrl,
+  wsUrl,
+}: {
+  children: React.ReactNode;
+  apiUrl?: string;
+  wsUrl?: string;
+}) {
+  setRuntimeUrls(apiUrl, wsUrl);
+
   const [queryClient] = useState(
     () =>
       new QueryClient({

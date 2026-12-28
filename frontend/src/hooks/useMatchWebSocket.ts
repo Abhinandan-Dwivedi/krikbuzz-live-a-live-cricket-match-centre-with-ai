@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { WS_BASE_URL } from '@/lib/api';
+import { getWsBaseUrl } from '@/lib/api';
 import { useMatchStore } from '@/lib/store';
 import { BallEventData, ChatMessage, MatchDetail } from '@/lib/types';
 
@@ -93,7 +93,7 @@ export function useMatchWebSocket(matchId: string, initialLastSeq: number | unde
         params.set('token', token);
       }
 
-      const ws = new WebSocket(`${WS_BASE_URL}/ws?${params.toString()}`);
+      const ws = new WebSocket(`${getWsBaseUrl()}/ws?${params.toString()}`);
       socketRef.current = ws;
 
       ws.onopen = () => {
