@@ -14,7 +14,8 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(8, 'JWT_SECRET must be at least 8 characters').default('dev-local-jwt-secret-change-in-production'),
   JWT_EXPIRES_IN: z.string().default('7d'),
   GEMINI_API_KEY: z.string().optional().default(''),
-  GEMINI_MODEL: z.string().default('gemini-3.5-flash-lite'),
+  GEMINI_MODEL: z.string().default('gemini-2.5-flash'),
+  AI_COMMENTARY_MODE: z.enum(['active_only', 'always']).default('active_only'),
   REDIS_URL: z
     .string()
     .optional()

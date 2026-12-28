@@ -24,7 +24,9 @@ services:
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
-        value: gemini-3.5-flash-lite
+        value: gemini-2.5-flash
+      - key: AI_COMMENTARY_MODE
+        value: active_only
       - key: SIMULATOR_ENABLED
         value: "true"
       - key: SIMULATOR_INTERVAL_MS

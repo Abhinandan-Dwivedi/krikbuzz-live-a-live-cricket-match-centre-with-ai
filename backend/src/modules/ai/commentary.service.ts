@@ -1,8 +1,9 @@
-import { isGeminiConfigured } from '../../config/env';
+import { env, isGeminiConfigured } from '../../config/env';
 import { logger } from '../../config/logger';
 import { prisma } from '../../lib/prisma';
 import { formatOvers } from '../matches/cricket.engine';
-import { publishMatchEvent } from '../ws/ws.server';
+import { isMatchRecentlyViewed } from '../matches/matchActivity';
+import { getConnectedClientCount, publishMatchEvent } from '../ws/ws.server';
 import { SerializedBall } from '../ws/ws.types';
 import { AppError } from '../../middleware/errorHandler';
 import { inningsSummaryOutputSchema } from './ai.schema';
@@ -10,6 +11,7 @@ import {
   generateGeminiJson,
   generateGeminiText,
   getCommentaryModelPool,
+  hasAvailableCommentaryModel,
 } from './gemini.client';
 
 const COMMENTARY_SYSTEM_INSTRUCTION = `You are a live cricket broadcaster writing ONE crisp commentary line (max 24 words) for a single delivery.
@@ -24,18 +26,27 @@ Strict rules:
 - Never invent or extrapolate any statistic not explicitly provided.
 - Return ONLY JSON: { "highlights": ["...", "...", "..."] }`;
 
+export async function markBallCommentaryUnavailable(ballId: string, expectedVersion: number): Promise<void> {
+  await prisma.ball.updateMany({
+    where: {
+      id: ballId,
+      commentaryVersion: expectedVersion,
+      commentaryStatus: 'PENDING',
+    },
+    data: {
+      commentaryStatus: 'UNAVAILABLE',
+    },
+  });
+}
+
 export async function generateAndPersistBallCommentary(ball: SerializedBall, expectedVersion: number): Promise<void> {
-  if (!isGeminiConfigured()) {
-    await prisma.ball.updateMany({
-      where: {
-        id: ball.id,
-        commentaryVersion: expectedVersion,
-        commentaryStatus: 'PENDING',
-      },
-      data: {
-        commentaryStatus: 'UNAVAILABLE',
-      },
-    });
+  const isMatchActive =
+    env.AI_COMMENTARY_MODE === 'always' ||
+    getConnectedClientCount(ball.matchId) > 0 ||
+    isMatchRecentlyViewed(ball.matchId);
+
+  if (!isGeminiConfigured() || !isMatchActive || !hasAvailableCommentaryModel()) {
+    await markBallCommentaryUnavailable(ball.id, expectedVersion);
     return;
   }
 
@@ -66,19 +77,11 @@ export async function generateAndPersistBallCommentary(ball: SerializedBall, exp
       timeoutMs: 6500,
       temperature: 0.4,
       models: getCommentaryModelPool(),
+      enforceProactiveRpm: true,
     });
   } catch (err) {
     if (err instanceof AppError && (err.statusCode === 429 || err.statusCode === 503)) {
-      await prisma.ball.updateMany({
-        where: {
-          id: ball.id,
-          commentaryVersion: expectedVersion,
-          commentaryStatus: 'PENDING',
-        },
-        data: {
-          commentaryStatus: 'UNAVAILABLE',
-        },
-      });
+      await markBallCommentaryUnavailable(ball.id, expectedVersion);
       return;
     }
     throw err;

@@ -1,12 +1,17 @@
 import { Job, Queue, Worker } from 'bullmq';
+import { env, isGeminiConfigured } from '../../config/env';
 import { logger } from '../../config/logger';
 import { getBullMQConnection } from '../../lib/redis';
+import { isMatchRecentlyViewed } from '../matches/matchActivity';
+import { getConnectedClientCount } from '../ws/ws.server';
 import { SerializedBall } from '../ws/ws.types';
 import {
   generateAndPersistBallCommentary,
   generateAndPersistInningsSummary,
   markBallCommentaryFailed,
+  markBallCommentaryUnavailable,
 } from './commentary.service';
+import { hasAvailableCommentaryModel } from './gemini.client';
 
 interface BallCommentaryJobData {
   kind: 'ball_commentary';
@@ -89,6 +94,18 @@ export function initAiQueue(): void {
 }
 
 export function enqueueBallCommentary(ball: SerializedBall, version = 0): void {
+  const isMatchActive =
+    env.AI_COMMENTARY_MODE === 'always' ||
+    getConnectedClientCount(ball.matchId) > 0 ||
+    isMatchRecentlyViewed(ball.matchId);
+
+  if (!isGeminiConfigured() || !isMatchActive || !hasAvailableCommentaryModel()) {
+    setImmediate(() => {
+      void markBallCommentaryUnavailable(ball.id, version).catch(() => {});
+    });
+    return;
+  }
+
   if (aiQueue) {
     void aiQueue
       .add(`ball-${ball.matchId}-${ball.seq}`, {

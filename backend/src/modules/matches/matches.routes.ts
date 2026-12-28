@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { requireAuth, requireRole } from '../../middleware/auth';
 import { validateBody, validateQuery } from '../../middleware/validate';
 import { ballsQuerySchema, simulateBodySchema } from './matches.schema';
+import { touchMatchActivity } from './matchActivity';
 import { getBallsSince, getMatchDetails, listMatches } from './matches.service';
 import {
   isSimulatorRunning,
@@ -25,7 +26,9 @@ matchesRouter.get('/', async (_req, res, next) => {
 
 matchesRouter.get('/:id', async (req, res, next) => {
   try {
-    const result = await getMatchDetails(req.params.id as string);
+    const matchId = req.params.id as string;
+    touchMatchActivity(matchId);
+    const result = await getMatchDetails(matchId);
     res.status(200).json(result);
   } catch (err) {
     next(err);
@@ -34,8 +37,10 @@ matchesRouter.get('/:id', async (req, res, next) => {
 
 matchesRouter.get('/:id/balls', validateQuery(ballsQuerySchema), async (req, res, next) => {
   try {
+    const matchId = req.params.id as string;
+    touchMatchActivity(matchId);
     const since = Number(req.query.since ?? 0);
-    const result = await getBallsSince(req.params.id as string, since);
+    const result = await getBallsSince(matchId, since);
     res.status(200).json(result);
   } catch (err) {
     next(err);

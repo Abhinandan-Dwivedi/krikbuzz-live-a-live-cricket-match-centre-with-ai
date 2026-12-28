@@ -7,6 +7,7 @@ import { JwtUserPayload, verifyAuthToken } from '../../lib/jwt';
 import { prisma } from '../../lib/prisma';
 import { getRedisPubClient, getRedisSubClient } from '../../lib/redis';
 import { extractBearerToken } from '../../middleware/auth';
+import { touchMatchActivity } from '../matches/matchActivity';
 import { serializeBall } from '../matches/matches.service';
 import { WsBallEvent, WsOutboundEvent } from './ws.types';
 
@@ -285,6 +286,7 @@ export function initWebSocketServer(server: http.Server): WebSocketServer {
 
         // Step 1: Register before querying DB so zero live balls are missed
         addClientToMatch(matchId, client);
+        touchMatchActivity(matchId);
 
         ws.on('pong', () => {
           client.isAlive = true;
